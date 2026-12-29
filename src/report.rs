@@ -221,7 +221,12 @@ pub fn default_output_path(incident_type: IncidentType) -> PathBuf {
 
 /// Write the rendered report to disk. Local-only: beacon never touches the network.
 pub fn write_report(path: &Path, markdown: &str) -> Result<()> {
-    std::fs::write(path, markdown)
+    let mut file = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(path)
+        .with_context(|| format!("failed to write report to {}", path.display()))?;
+    file.write_all(markdown.as_bytes())
         .with_context(|| format!("failed to write report to {}", path.display()))
 }
 
@@ -376,6 +381,21 @@ mod tests {
         let content = std::fs::read_to_string(&path).unwrap();
         assert!(content.contains("# Cybercrime Incident Report — Ransomware"));
         assert!(content.contains("seller-ghost-99"));
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn write_report_preserves_an_existing_file() {
+        let dir =
+            std::env::temp_dir().join(format!("beacon-overwrite-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("report.md");
+        std::fs::write(&path, "original report").unwrap();
+
+        let result = write_report(&path, "replacement report");
+
+        assert!(result.is_err());
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "original report");
         std::fs::remove_dir_all(&dir).ok();
     }
 
