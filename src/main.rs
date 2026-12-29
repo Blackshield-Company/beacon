@@ -50,31 +50,31 @@ enum Commands {
         non_interactive: bool,
 
         /// When it happened (date or date range)
-        #[arg(long)]
+        #[arg(long, requires = "non_interactive")]
         date: Option<String>,
         /// Brief description of what happened
-        #[arg(long)]
+        #[arg(long, requires = "non_interactive")]
         description: Option<String>,
         /// Money lost, e.g. "USD 500" or "none"
-        #[arg(long)]
+        #[arg(long, requires = "non_interactive")]
         amount: Option<String>,
         /// Platforms / websites / apps involved
-        #[arg(long)]
+        #[arg(long, requires = "non_interactive")]
         platform: Option<String>,
         /// Your accounts involved (emails, usernames)
-        #[arg(long)]
+        #[arg(long, requires = "non_interactive")]
         account: Option<String>,
         /// Known suspect identifiers (handles, emails, phones, wallets, URLs)
-        #[arg(long)]
+        #[arg(long, requires = "non_interactive")]
         suspect: Option<String>,
         /// Evidence you preserved (screenshots, .eml files, logs, receipts)
-        #[arg(long)]
+        #[arg(long, requires = "non_interactive")]
         evidence: Option<String>,
         /// Your contact info for investigators (optional)
-        #[arg(long)]
+        #[arg(long, requires = "non_interactive")]
         contact: Option<String>,
         /// Existing report/case numbers (IC3, police, FTC)
-        #[arg(long)]
+        #[arg(long, requires = "non_interactive")]
         existing_report: Option<String>,
 
         /// Output file path (default: beacon-report-<type>-<timestamp>.md in current dir)
@@ -125,4 +125,28 @@ fn main() -> Result<()> {
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn report_field_flags_require_non_interactive() {
+        for flag in [
+            "--date",
+            "--description",
+            "--amount",
+            "--platform",
+            "--account",
+            "--suspect",
+            "--evidence",
+            "--contact",
+            "--existing-report",
+        ] {
+            let result =
+                Cli::try_parse_from(["beacon", "report", "--type", "phishing", flag, "value"]);
+            assert!(result.is_err(), "{flag} was silently accepted");
+        }
+    }
 }
