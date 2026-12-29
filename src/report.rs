@@ -50,9 +50,12 @@ fn prompt<R: BufRead, W: Write>(input: &mut R, out: &mut W, label: &str) -> Resu
     write!(out, "{}: ", label)?;
     out.flush()?;
     let mut line = String::new();
-    input
+    let bytes_read = input
         .read_line(&mut line)
         .with_context(|| format!("failed reading response for '{label}'"))?;
+    if bytes_read == 0 {
+        anyhow::bail!("input ended before reading response for '{label}'");
+    }
     Ok(line.trim().to_string())
 }
 
@@ -344,6 +347,14 @@ mod tests {
         assert_eq!(fields.suspect_identifiers, "phish-page.example/login");
         assert_eq!(fields.contact_info, "");
         assert_eq!(fields.existing_reports, "none");
+    }
+
+    #[test]
+    fn interactive_collection_rejects_unexpected_eof() {
+        let mut input = &b""[..];
+        let mut out: Vec<u8> = Vec::new();
+        let result = collect_interactive(&mut input, &mut out, IncidentType::Phishing);
+        assert!(result.is_err());
     }
 
     #[test]
